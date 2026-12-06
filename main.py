@@ -1,29 +1,54 @@
-import os
+"""Vibe Check entry writer: emits one line naming a codebase's vibe."""
 
-LINE = "A 2020 comment says 'never remove this sleep', a 2023 comment says 'remove this sleep', and the code sleeps twice."
+import os
+import sys
+
+ENTRY = (
+    "Deploys ping Rina at 02:17 because migration 184_final_FINAL2 "
+    "left tmp_2019_pricing holding card payments, so a 2021 "
+    "experiment flag outranks the pricing team."
+)
+
+
+def validate(line):
+    if not 1 <= len(line) <= 199:
+        raise ValueError(f"entry length {len(line)} outside 1-199")
+    if "\n" in line or "\r" in line:
+        raise ValueError("entry must be a single line")
+    if line != line.strip() or "  " in line:
+        raise ValueError("entry must not carry stray whitespace")
+    if not line.endswith(".") or line.count(".") != 1:
+        raise ValueError("entry must be exactly one sentence")
+    return line
+
+
+def _atomic_write(path, payload):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(payload)
+    os.replace(tmp, path)
+
+
+def write_entry(line):
+    payload = line + "\n"
+    try:
+        os.makedirs("/output", exist_ok=True)
+        _atomic_write("/output/entry.txt", payload)
+        return "/output/entry.txt"
+    except OSError:
+        local = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.txt")
+        _atomic_write(local, payload)
+        return local
 
 
 def main():
-    line = LINE.strip()
-    if not (1 <= len(line) <= 199):
-        raise ValueError(f"line length {len(line)} outside 1..199")
-    if "\n" in line or "\r" in line:
-        raise ValueError("line must be a single line")
-
-    target = "/output/entry.txt"
-    try:
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(target, "w", encoding="utf-8") as f:
-            f.write(line + "\n")
-    except OSError:
-        target = os.path.join(os.getcwd(), "entry.txt")
-        with open(target, "w", encoding="utf-8") as f:
-            f.write(line + "\n")
-
+    line = validate(ENTRY)
+    path = write_entry(line)
     print(line)
-    print(f"chars={len(line)}")
-    print(f"wrote={target}")
+    print(f"characters: {len(line)}")
+    print(f"written: {path}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
